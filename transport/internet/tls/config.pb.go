@@ -241,21 +241,13 @@ type Config struct {
 	Ech_DOHserver string `protobuf:"bytes,17,opt,name=ech_DOHserver,json=echDOHserver,proto3" json:"ech_DOHserver,omitempty"`
 	// domain to query for https record
 	EchQueryDomain string `protobuf:"bytes,18,opt,name=ech_query_domain,json=echQueryDomain,proto3" json:"ech_query_domain,omitempty"`
-<<<<<<< HEAD
 	// cipher suites to be offered or accepted.
 	// This is a developer option.
-	Ciphersuites  []uint32 `protobuf:"varint,19,rep,packed,name=ciphersuites,proto3" json:"ciphersuites,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-=======
-	// cipher suites to to be offered or accepted.
-	// This is an developer option.
 	Ciphersuites []uint32 `protobuf:"varint,19,rep,packed,name=ciphersuites,proto3" json:"ciphersuites,omitempty"`
 	// SHA-256 pins of the leaf certificate's DER SubjectPublicKeyInfo.
 	PinnedPeerCertificatePublicKeySha256 [][]byte `protobuf:"bytes,20,rep,name=pinned_peer_certificate_public_key_sha256,json=pinnedPeerCertificatePublicKeySha256,proto3" json:"pinned_peer_certificate_public_key_sha256,omitempty"`
 	unknownFields                        protoimpl.UnknownFields
 	sizeCache                            protoimpl.SizeCache
->>>>>>> decc66b5c (Add AnyTLS client outbound support)
 }
 
 func (x *Config) Reset() {

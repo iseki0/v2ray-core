@@ -38,6 +38,7 @@ import (
 	_ "github.com/v2fly/v2ray-core/v5/app/tun"
 
 	// Inbound and outbound proxies.
+	_ "github.com/v2fly/v2ray-core/v5/proxy/anytls"
 	_ "github.com/v2fly/v2ray-core/v5/proxy/blackhole"
 	_ "github.com/v2fly/v2ray-core/v5/proxy/dns"
 	_ "github.com/v2fly/v2ray-core/v5/proxy/dokodemo"

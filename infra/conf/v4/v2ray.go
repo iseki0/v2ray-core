@@ -47,6 +47,7 @@ var (
 		"vless":       func() interface{} { return new(VLessOutboundConfig) },
 		"vmess":       func() interface{} { return new(VMessOutboundConfig) },
 		"trojan":      func() interface{} { return new(TrojanClientConfig) },
+		"anytls":      func() interface{} { return new(AnyTLSClientConfig) },
 		"hysteria2":   func() interface{} { return new(Hysteria2ClientConfig) },
 		"dns":         func() interface{} { return new(DNSOutboundConfig) },
 		"loopback":    func() interface{} { return new(LoopbackConfig) },
@@ -221,6 +222,9 @@ type OutboundDetourConfig struct {
 
 // Build implements Buildable.
 func (c *OutboundDetourConfig) Build() (*core.OutboundHandlerConfig, error) {
+	if strings.EqualFold(c.Protocol, "anytls") && (c.StreamSetting == nil || !strings.EqualFold(c.StreamSetting.Security, "tls")) {
+		return nil, newError("AnyTLS requires streamSettings.security to be tls")
+	}
 	senderSettings := &proxyman.SenderConfig{}
 
 	if c.SendThrough != nil {

@@ -2,6 +2,7 @@ package tls
 
 import (
 	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
@@ -183,6 +184,26 @@ func (c *Config) parseServerName() string {
 }
 
 func (c *Config) verifyPeerCert(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error {
+	if len(c.PinnedPeerCertificatePublicKeySha256) > 0 {
+		if len(rawCerts) == 0 {
+			return newError("no peer certificate for public key pin verification")
+		}
+		leaf, err := x509.ParseCertificate(rawCerts[0])
+		if err != nil {
+			return newError("cannot parse pinned peer certificate").Base(err)
+		}
+		hash := sha256.Sum256(leaf.RawSubjectPublicKeyInfo)
+		matched := false
+		for _, pin := range c.PinnedPeerCertificatePublicKeySha256 {
+			if hmac.Equal(hash[:], pin) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return newError("peer certificate public key does not match a configured pin")
+		}
+	}
 	if c.PinnedPeerCertificateChainSha256 != nil {
 		hashValue := GenerateCertChainHash(rawCerts)
 		for _, v := range c.PinnedPeerCertificateChainSha256 {
@@ -237,8 +258,13 @@ func (c *Config) GetTLSConfig(opts ...Option) *tls.Config {
 		ClientCAs:              clientRoot,
 	}
 
-	if c.AllowInsecureIfPinnedPeerCertificate && c.PinnedPeerCertificateChainSha256 != nil {
+	hasPublicKeyPin := len(c.PinnedPeerCertificatePublicKeySha256) > 0
+	if c.AllowInsecureIfPinnedPeerCertificate && (len(c.PinnedPeerCertificateChainSha256) > 0 || hasPublicKeyPin) {
 		config.InsecureSkipVerify = true
+	}
+	// VerifyPeerCertificate is not called for resumed handshakes.
+	if hasPublicKeyPin {
+		config.SessionTicketsDisabled = true
 	}
 
 	for _, opt := range opts {

@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package v2ray.core.proxy.anytls;
+option csharp_namespace = "V2Ray.Core.Proxy.AnyTLS";
+option go_package = "github.com/v2fly/v2ray-core/v5/proxy/anytls";
+option java_package = "com.v2ray.core.proxy.anytls";
+option java_multiple_files = true;
+
+import "common/net/address.proto";
+import "common/protoext/extensions.proto";
+
+message ClientConfig {
+  option (v2ray.core.common.protoext.message_opt).type = "outbound";
+  option (v2ray.core.common.protoext.message_opt).short_name = "anytls";
+
+  v2ray.core.common.net.IPOrDomain address = 1;
+  uint32 port = 2;
+  string password = 3;
+  uint32 level = 4;
+  // Times are measured in seconds. Zero uses the defaults.
+  uint32 idle_session_check_interval = 5;
+  uint32 idle_session_timeout = 6;
+  uint32 min_idle_session = 7;
+}

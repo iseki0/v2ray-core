@@ -1,8 +1,10 @@
 package tls_test
 
 import (
+	"crypto/sha256"
 	gotls "crypto/tls"
 	"crypto/x509"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -93,5 +95,33 @@ func BenchmarkCertificateIssuing(b *testing.B) {
 		})
 		delete(tlsConfig.NameToCertificate, "www.v2fly.org")
 		tlsConfig.Certificates = tlsConfig.Certificates[:lenCerts]
+	}
+}
+
+func TestPinnedPeerCertificatePublicKey(t *testing.T) {
+	server := httptest.NewTLSServer(nil)
+	defer server.Close()
+	pin := sha256.Sum256(server.Certificate().RawSubjectPublicKeyInfo)
+
+	config := &Config{
+		PinnedPeerCertificatePublicKeySha256: [][]byte{pin[:]},
+		AllowInsecureIfPinnedPeerCertificate: true,
+		EnableSessionResumption:              true,
+	}
+	tlsConfig := config.GetTLSConfig()
+	if !tlsConfig.SessionTicketsDisabled {
+		t.Fatal("a pinned public key must be verified on each handshake")
+	}
+	conn, err := gotls.Dial("tcp", server.Listener.Addr().String(), tlsConfig)
+	if err != nil {
+		t.Fatalf("valid public key pin rejected: %v", err)
+	}
+	conn.Close()
+
+	config.PinnedPeerCertificatePublicKeySha256 = [][]byte{make([]byte, sha256.Size)}
+	conn, err = gotls.Dial("tcp", server.Listener.Addr().String(), config.GetTLSConfig())
+	if err == nil {
+		conn.Close()
+		t.Fatal("mismatching public key pin accepted")
 	}
 }

@@ -1,6 +1,7 @@
 package tlscfg
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"strings"
 
@@ -14,16 +15,18 @@ import (
 //go:generate go run github.com/v2fly/v2ray-core/v5/common/errors/errorgen
 
 type TLSConfig struct {
-	Insecure                         bool                  `json:"allowInsecure"`
-	Certs                            []*TLSCertConfig      `json:"certificates"`
-	ServerName                       string                `json:"serverName"`
-	ALPN                             *cfgcommon.StringList `json:"alpn"`
-	EnableSessionResumption          bool                  `json:"enableSessionResumption"`
-	DisableSystemRoot                bool                  `json:"disableSystemRoot"`
-	PinnedPeerCertificateChainSha256 *[]string             `json:"pinnedPeerCertificateChainSha256"`
-	VerifyClientCertificate          bool                  `json:"verifyClientCertificate"`
-	ECHConfig                        string                `json:"echConfig"`
-	ECHDOHServer                     string                `json:"echDohServer"`
+	Insecure                             bool                  `json:"allowInsecure"`
+	Certs                                []*TLSCertConfig      `json:"certificates"`
+	ServerName                           string                `json:"serverName"`
+	ALPN                                 *cfgcommon.StringList `json:"alpn"`
+	EnableSessionResumption              bool                  `json:"enableSessionResumption"`
+	DisableSystemRoot                    bool                  `json:"disableSystemRoot"`
+	PinnedPeerCertificateChainSha256     *[]string             `json:"pinnedPeerCertificateChainSha256"`
+	PinnedPeerCertificatePublicKeySha256 []string              `json:"pinnedPeerCertificatePublicKeySha256"`
+	AllowInsecureIfPinnedPeerCertificate bool                  `json:"allowInsecureIfPinnedPeerCertificate"`
+	VerifyClientCertificate              bool                  `json:"verifyClientCertificate"`
+	ECHConfig                            string                `json:"echConfig"`
+	ECHDOHServer                         string                `json:"echDohServer"`
 }
 
 // Build implements Buildable.
@@ -58,6 +61,19 @@ func (c *TLSConfig) Build() (proto.Message, error) {
 			}
 			config.PinnedPeerCertificateChainSha256 = append(config.PinnedPeerCertificateChainSha256, hashValue)
 		}
+	}
+
+	for _, pin := range c.PinnedPeerCertificatePublicKeySha256 {
+		value, err := base64.StdEncoding.DecodeString(pin)
+		if err != nil || len(value) != sha256.Size {
+			return nil, newError("invalid TLS public key pin: expected a base64-encoded SHA-256 digest")
+		}
+		config.PinnedPeerCertificatePublicKeySha256 = append(config.PinnedPeerCertificatePublicKeySha256, value)
+	}
+	config.AllowInsecureIfPinnedPeerCertificate = c.AllowInsecureIfPinnedPeerCertificate
+	if config.AllowInsecureIfPinnedPeerCertificate &&
+		len(config.PinnedPeerCertificateChainSha256) == 0 && len(config.PinnedPeerCertificatePublicKeySha256) == 0 {
+		return nil, newError("allowInsecureIfPinnedPeerCertificate requires a TLS pin")
 	}
 
 	if c.ECHConfig != "" {

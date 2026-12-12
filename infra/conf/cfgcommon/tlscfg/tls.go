@@ -23,6 +23,7 @@ type TLSConfig struct {
 	DisableSystemRoot                    bool                  `json:"disableSystemRoot"`
 	PinnedPeerCertificateChainSha256     *[]string             `json:"pinnedPeerCertificateChainSha256"`
 	PinnedPeerCertificatePublicKeySha256 []string              `json:"pinnedPeerCertificatePublicKeySha256"`
+	PinnedPeerCertificateLeafSha256      []string              `json:"pinnedPeerCertificateLeafSha256"`
 	AllowInsecureIfPinnedPeerCertificate bool                  `json:"allowInsecureIfPinnedPeerCertificate"`
 	VerifyClientCertificate              bool                  `json:"verifyClientCertificate"`
 	ECHConfig                            string                `json:"echConfig"`
@@ -70,9 +71,17 @@ func (c *TLSConfig) Build() (proto.Message, error) {
 		}
 		config.PinnedPeerCertificatePublicKeySha256 = append(config.PinnedPeerCertificatePublicKeySha256, value)
 	}
+	for _, pin := range c.PinnedPeerCertificateLeafSha256 {
+		value, err := base64.StdEncoding.DecodeString(pin)
+		if err != nil || len(value) != sha256.Size {
+			return nil, newError("invalid TLS leaf certificate pin: expected a base64-encoded SHA-256 digest")
+		}
+		config.PinnedPeerCertificateLeafSha256 = append(config.PinnedPeerCertificateLeafSha256, value)
+	}
 	config.AllowInsecureIfPinnedPeerCertificate = c.AllowInsecureIfPinnedPeerCertificate
 	if config.AllowInsecureIfPinnedPeerCertificate &&
-		len(config.PinnedPeerCertificateChainSha256) == 0 && len(config.PinnedPeerCertificatePublicKeySha256) == 0 {
+		len(config.PinnedPeerCertificateChainSha256) == 0 && len(config.PinnedPeerCertificatePublicKeySha256) == 0 &&
+		len(config.PinnedPeerCertificateLeafSha256) == 0 {
 		return nil, newError("allowInsecureIfPinnedPeerCertificate requires a TLS pin")
 	}
 

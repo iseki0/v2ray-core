@@ -94,4 +94,7 @@ message Config {
 
   // SHA-256 pins of the leaf certificate's DER SubjectPublicKeyInfo.
   repeated bytes pinned_peer_certificate_public_key_sha256 = 20;
+
+  // SHA-256 pins of the leaf certificate's DER encoding.
+  repeated bytes pinned_peer_certificate_leaf_sha256 = 21;
 }

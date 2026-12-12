@@ -159,6 +159,9 @@ func (c *VLessOutboundConfig) Build() (proto.Message, error) {
 				return nil, newError(`VLESS users: invalid user`).Base(err)
 			}
 
+			if account.Flow == "xtls-rprx-vision" || account.Flow == "xtls-rprx-vision-udp443" {
+				return nil, newError("VLESS flow ", account.Flow, " is unsupported by this V2Fly core")
+			}
 			if account.Encryption != "none" {
 				return nil, newError(`VLESS users: please add/set "encryption":"none" for every user`)
 			}

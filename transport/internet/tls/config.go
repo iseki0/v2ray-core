@@ -183,7 +183,24 @@ func (c *Config) parseServerName() string {
 	return c.ServerName
 }
 
+func matchesSHA256Pin(hash [sha256.Size]byte, pins [][]byte) bool {
+	for _, pin := range pins {
+		if hmac.Equal(hash[:], pin) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Config) verifyPeerCert(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error {
+	if len(c.PinnedPeerCertificateLeafSha256) > 0 {
+		if len(rawCerts) == 0 {
+			return newError("no peer certificate for leaf certificate pin verification")
+		}
+		if !matchesSHA256Pin(sha256.Sum256(rawCerts[0]), c.PinnedPeerCertificateLeafSha256) {
+			return newError("peer leaf certificate does not match a configured pin")
+		}
+	}
 	if len(c.PinnedPeerCertificatePublicKeySha256) > 0 {
 		if len(rawCerts) == 0 {
 			return newError("no peer certificate for public key pin verification")
@@ -192,15 +209,7 @@ func (c *Config) verifyPeerCert(rawCerts [][]byte, verifiedChains [][]*x509.Cert
 		if err != nil {
 			return newError("cannot parse pinned peer certificate").Base(err)
 		}
-		hash := sha256.Sum256(leaf.RawSubjectPublicKeyInfo)
-		matched := false
-		for _, pin := range c.PinnedPeerCertificatePublicKeySha256 {
-			if hmac.Equal(hash[:], pin) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
+		if !matchesSHA256Pin(sha256.Sum256(leaf.RawSubjectPublicKeyInfo), c.PinnedPeerCertificatePublicKeySha256) {
 			return newError("peer certificate public key does not match a configured pin")
 		}
 	}
@@ -258,12 +267,12 @@ func (c *Config) GetTLSConfig(opts ...Option) *tls.Config {
 		ClientCAs:              clientRoot,
 	}
 
-	hasPublicKeyPin := len(c.PinnedPeerCertificatePublicKeySha256) > 0
-	if c.AllowInsecureIfPinnedPeerCertificate && (len(c.PinnedPeerCertificateChainSha256) > 0 || hasPublicKeyPin) {
+	hasLeafOrPublicKeyPin := len(c.PinnedPeerCertificatePublicKeySha256) > 0 || len(c.PinnedPeerCertificateLeafSha256) > 0
+	if c.AllowInsecureIfPinnedPeerCertificate && (len(c.PinnedPeerCertificateChainSha256) > 0 || hasLeafOrPublicKeyPin) {
 		config.InsecureSkipVerify = true
 	}
 	// VerifyPeerCertificate is not called for resumed handshakes.
-	if hasPublicKeyPin {
+	if hasLeafOrPublicKeyPin {
 		config.SessionTicketsDisabled = true
 	}
 

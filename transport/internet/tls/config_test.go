@@ -98,6 +98,37 @@ func BenchmarkCertificateIssuing(b *testing.B) {
 	}
 }
 
+func TestPinnedPeerCertificateLeaf(t *testing.T) {
+	server := httptest.NewTLSServer(nil)
+	defer server.Close()
+	leaf := server.Certificate().Raw
+	pin := sha256.Sum256(leaf)
+	config := &Config{
+		PinnedPeerCertificateLeafSha256:      [][]byte{pin[:]},
+		AllowInsecureIfPinnedPeerCertificate: true,
+		EnableSessionResumption:              true,
+	}
+	tlsConfig := config.GetTLSConfig()
+	if !tlsConfig.SessionTicketsDisabled {
+		t.Fatal("a pinned leaf certificate must be verified on each handshake")
+	}
+	conn, err := gotls.Dial("tcp", server.Listener.Addr().String(), tlsConfig)
+	if err != nil {
+		t.Fatalf("valid leaf certificate pin rejected: %v", err)
+	}
+	conn.Close()
+	if err := tlsConfig.VerifyPeerCertificate([][]byte{leaf, leaf}, nil); err != nil {
+		t.Fatalf("an additional certificate changed leaf pin verification: %v", err)
+	}
+
+	publicKeyPin := sha256.Sum256(server.Certificate().RawSubjectPublicKeyInfo)
+	config.PinnedPeerCertificateLeafSha256 = [][]byte{publicKeyPin[:]}
+	if conn, err := gotls.Dial("tcp", server.Listener.Addr().String(), config.GetTLSConfig()); err == nil {
+		conn.Close()
+		t.Fatal("a public key digest incorrectly matched the leaf certificate")
+	}
+}
+
 func TestPinnedPeerCertificatePublicKey(t *testing.T) {
 	server := httptest.NewTLSServer(nil)
 	defer server.Close()
